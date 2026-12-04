@@ -49,7 +49,7 @@ export class AppComponent implements OnInit {
     motivo: '',
     fecha: '',
     hora: '13:30',
-    duracionMinutos: 30,
+    duracionMinutos: 90, // RN-03: bloques fijos de 90 min
     modalidad: 'PRESENCIAL',
     enlaceSugerido: ''
   };

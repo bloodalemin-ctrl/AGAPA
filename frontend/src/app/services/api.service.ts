@@ -6,7 +6,10 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class ApiService {
-  private baseUrl = 'http://localhost:8080/api';
+  // Local → backend en tu máquina; desplegado → API pública en Render (ajusta si tu servicio se llama distinto)
+  private baseUrl = location.hostname === 'localhost'
+    ? 'http://localhost:8080/api'
+    : 'https://agpaa-api.onrender.com/api';
 
   constructor(private http: HttpClient) {}
 
