@@ -1,6 +1,7 @@
 package com.escom.agpaa.controllers;
 
 import com.escom.agpaa.dto.*;
+import com.escom.agpaa.services.ArchivoService;
 import com.escom.agpaa.services.CitaService;
 import com.escom.agpaa.services.DocenteService;
 import com.escom.agpaa.services.HorarioService;
@@ -36,13 +37,16 @@ public class DocenteController {
     private final HorarioService horarioService;
     private final CitaService citaService;
     private final PdfParserService pdfParserService;
+    private final ArchivoService archivoService;
 
     public DocenteController(DocenteService docenteService, HorarioService horarioService,
-                             CitaService citaService, PdfParserService pdfParserService) {
+                             CitaService citaService, PdfParserService pdfParserService,
+                             ArchivoService archivoService) {
         this.docenteService = docenteService;
         this.horarioService = horarioService;
         this.citaService = citaService;
         this.pdfParserService = pdfParserService;
+        this.archivoService = archivoService;
     }
 
     @GetMapping
@@ -113,15 +117,17 @@ public class DocenteController {
 
     @PostMapping(value = "/{id}/importar-horario-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Procesa el PDF de horario del docente",
-            description = "Extrae con Tabula las filas de asesoría/atención/tutoría/clase. Campo multipart: archivo")
+            description = "Procesa el PDF con Tabula (filas de asesoría/atención/tutoría/clase) y además lo guarda "
+                    + "en /api/archivos asociado al usuario del docente. Campo multipart: archivo")
     @ApiResponse(responseCode = "200", description = "PDF procesado")
     public ImportarHorarioResponse importarHorarioPdf(@PathVariable Long id,
                                                       @RequestParam("archivo") MultipartFile archivo) throws Exception {
-        docenteService.obtener(id); // 404 si no existe
+        var docente = docenteService.obtener(id); // 404 si no existe
         if (archivo.isEmpty()) {
             throw new com.escom.agpaa.exceptions.BadRequestException("El archivo PDF es requerido.");
         }
-        return new ImportarHorarioResponse("PDF procesado exitosamente",
-                pdfParserService.extraerHorariosDesdePdf(archivo), null);
+        var bloques = pdfParserService.extraerHorariosDesdePdf(archivo);   // procesar
+        var guardado = archivoService.subir(archivo, docente.getUsuario().getIdUsuario(), null); // almacenar
+        return new ImportarHorarioResponse("PDF procesado exitosamente", bloques, guardado.idArchivo());
     }
 }
