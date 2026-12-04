@@ -1,0 +1,300 @@
+<div class="main-wrapper">
+  <!-- Encabezado Institucional -->
+  <header class="header-hero">
+    <div class="hero-content">
+      <div class="logo-ipn-escom">
+        <span class="badge-ipn">IPN</span>
+        <span class="badge-escom">ESCOM</span>
+      </div>
+      <h1>AGPAA — Portal de Asesorías Académicas</h1>
+      <p>Gestión de Citas, Asistencia por QR, Bitácoras Oficiales y Georreferenciación</p>
+    </div>
+  </header>
+
+  <!-- Pestañas de Navegación -->
+  <nav class="nav-glass-tabs">
+    <ng-container *ngIf="!token">
+      <button class="nav-item-btn" [class.active]="activeTab === 'login'" (click)="activeTab = 'login'">🔐 Iniciar Sesión</button>
+    </ng-container>
+
+    <ng-container *ngIf="token">
+      <button *ngIf="rol === 'DOCENTE'" class="nav-item-btn" [class.active]="activeTab === 'panel-docente'" (click)="activeTab = 'panel-docente'">
+        👨‍🏫 Panel Docente y Horarios
+      </button>
+      <button *ngIf="rol === 'ALUMNO'" class="nav-item-btn" [class.active]="activeTab === 'crear-cita'" (click)="activeTab = 'crear-cita'">
+        📅 Agendar Asesoría
+      </button>
+      <button class="nav-item-btn" [class.active]="activeTab === 'citas'" (click)="cargarCitas(); activeTab = 'citas'">
+        📋 Mis Citas y Bitácoras
+      </button>
+      <button class="nav-item-btn btn-exit" (click)="logout()">🚪 Salir ({{ usuario }})</button>
+    </ng-container>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- 1. VISTA: PANEL DOCENTE (Con Emergencia y Carga de PDF)  -->
+  <!-- ========================================================= -->
+  <div *ngIf="activeTab === 'panel-docente' && rol === 'DOCENTE'" class="panel-docente-container">
+    
+    <!-- Banner de Estado de Emergencia -->
+    <div class="emergency-bar" [class.emergency-active]="docenteNoDisponible">
+      <div class="emergency-info">
+        <span class="em-icon">{{ docenteNoDisponible ? '🚨' : '🟢' }}</span>
+        <div>
+          <h4>Estado de Atención Presencial / Asesorías:</h4>
+          <p>{{ docenteNoDisponible ? 'ATENCIÓN PAUSADA POR EMERGENCIA / NO DISPONIBLE' : 'DISPONIBLE PARA ASESORÍAS Y TUTORÍAS' }}</p>
+        </div>
+      </div>
+      <button class="btn-emergency-toggle" (click)="toggleEmergencia()">
+        {{ docenteNoDisponible ? '✅ Restablecer Disponibilidad' : '🚨 Declarar Emergencia (No Disponible)' }}
+      </button>
+    </div>
+
+    <!-- Cargar Horario Oficial PDF -->
+    <div class="sub-card pdf-uploader-card">
+      <h3>📄 Cargar Horario Oficial Docente (PDF)</h3>
+      <p class="text-muted-desc">Sube tu horario en PDF. Se detectarán automáticamente tus clases con su salón y las demás franjas se marcarán como disponibles para asesoría.</p>
+      <div class="pdf-upload-action-row">
+        <input type="file" accept="application/pdf" (change)="onFilePdfSelected($event)" class="input-file-pdf" />
+        <button class="btn-action btn-secondary" [disabled]="!archivoSeleccionado || cargandoPdf" (click)="subirYProcesarPdf()">
+          {{ cargandoPdf ? '⏳ Analizando...' : '🚀 Analizar y Asignar Horarios' }}
+        </button>
+      </div>
+      <div *ngIf="resumenCargaPdf" class="pdf-status-banner">{{ resumenCargaPdf }}</div>
+
+      <!-- Agenda Semanal Resultante -->
+      <div *ngIf="agendaSemanalDocente.length > 0" class="semana-agenda-container">
+        <h4 class="title-azul">🗓️ Agenda Semanal Generada</h4>
+        <div class="dias-grid-semana">
+          <div *ngFor="let dia of diasSemana" class="dia-columna-card">
+            <div class="dia-header">{{ dia.nombre }}</div>
+            <div class="bloques-scroll">
+              <div *ngFor="let item of getBloquesPorDia(dia.id)" 
+                   class="bloque-item" 
+                   [class.item-clase]="item.estado === 'EN_CLASE'"
+                   [class.item-tutoria]="item.estado === 'DISPONIBLE_TUTORIA'">
+                <div class="time-tag">{{ item.bloque }} hrs</div>
+                <span *ngIf="item.estado === 'EN_CLASE'" class="salon-pill">🛑 Clase: {{ item.salon }}</span>
+                <span *ngIf="item.estado === 'DISPONIBLE_TUTORIA'" class="cub-pill">🟢 Disponible Tutoría</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. VISTA: MIS CITAS Y BITÁCORAS (QR y Flujo Invertido)   -->
+  <!-- ========================================================= -->
+  <div *ngIf="activeTab === 'citas' && token" class="citas-section">
+    <div class="citas-header">
+      <h2>📋 Gestión de Asesorías, Check-in por QR y Bitácoras</h2>
+      <p>Escanea el QR en cubículo o videollamada para iniciar la sesión y firma las bitácoras digitales.</p>
+    </div>
+
+    <div class="citas-cards-grid">
+      <div *ngFor="let c of citas" class="cita-card-pro" 
+           [class.cita-en-curso]="c.estado === 'EN_CURSO'"
+           [class.cita-concluida]="c.estado === 'CONCLUIDA'">
+        
+        <div class="card-top-bar">
+          <span class="folio-tag">Folio #{{ c.id_cita }}</span>
+          <span class="badge-estado" [ngClass]="{
+            'badge-pendiente': c.estado === 'PENDIENTE',
+            'badge-aceptada': c.estado === 'ACEPTADA',
+            'badge-en-curso': c.estado === 'EN_CURSO',
+            'badge-concluida': c.estado === 'CONCLUIDA'
+          }">{{ c.estado }}</span>
+        </div>
+
+        <h3 class="materia-title">{{ c.materia_tema }}</h3>
+        
+        <div class="cita-details-list">
+          <div class="detail-row">
+            <span class="icon">👤</span>
+            <span *ngIf="rol === 'DOCENTE'"><b>Alumno:</b> {{ c.alumno_nombre }}</span>
+            <span *ngIf="rol !== 'DOCENTE'"><b>Profesor:</b> {{ c.docente_nombre }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="icon">📆</span>
+            <span><b>Fecha:</b> {{ c.fecha }} ({{ c.hora }} hrs)</span>
+          </div>
+          <div class="detail-row">
+            <span class="icon">⏱️️</span>
+            <span><b>Duración:</b> {{ c.duracion_minutos || 30 }} minutos</span>
+          </div>
+          <div class="detail-row">
+            <span class="icon">📍</span>
+            <span><b>Modalidad:</b> {{ c.modalidad || 'Presencial' }} — {{ c.cubiculo || 'Cubículo' }}</span>
+          </div>
+        </div>
+
+        <!-- ======================================== -->
+        <!-- ZONA DE ASISTENCIA MEDIANTE CÓDIGO QR   -->
+        <!-- ======================================== -->
+        <div *ngIf="c.estado === 'ACEPTADA'" class="qr-action-card">
+          <!-- Botón para el DOCENTE: Desplegar QR -->
+          <button *ngIf="rol === 'DOCENTE'" class="btn-qr-display" (click)="abrirModalQrDocente(c)">
+            📱 Proyectar Código QR de Asistencia
+          </button>
+
+          <!-- Botón para el ALUMNO: Escanear / Ingresar Token -->
+          <button *ngIf="rol === 'ALUMNO'" class="btn-qr-scan" (click)="abrirModalEscanearAlumno(c)">
+            📸 Escanear QR del Profesor (Confirmar Presencia)
+          </button>
+        </div>
+
+        <div *ngIf="c.estado === 'EN_CURSO'" class="banner-en-curso">
+          🟢 <b>¡Reunión en Curso!</b> Presencia validada por QR.
+        </div>
+
+        <!-- ACCIONES DOCENTE: Aceptar/Rechazar -->
+        <div *ngIf="rol === 'DOCENTE' && c.estado === 'PENDIENTE'" class="btn-actions-row">
+          <button class="btn-card-action btn-green" (click)="responderCita(c.id_cita, true)">✓ Aceptar</button>
+          <button class="btn-card-action btn-red" (click)="responderCita(c.id_cita, false)">✕ Rechazar</button>
+        </div>
+
+        <!-- ======================================== -->
+        <!-- GESTIÓN DE BITÁCORAS                     -->
+        <!-- ======================================== -->
+        <div class="card-footer-actions">
+          <!-- 1. El ALUMNO redacta la bitácora inicial -->
+          <button *ngIf="rol === 'ALUMNO' && (c.estado === 'EN_CURSO' || c.estado === 'ACEPTADA')" 
+                  class="btn-bitacora-alumno" 
+                  (click)="abrirModalBitacoraAlumno(c)">
+            ✍️ Llenar Bitácora de la Asesoría
+          </button>
+
+          <!-- 2. El DOCENTE revisa y firma digitalmente -->
+          <button *ngIf="rol === 'DOCENTE' && c.estado === 'EN_CURSO'" 
+                  class="btn-firma-docente" 
+                  (click)="abrirModalFirmaDocente(c)">
+            🖋️ Revisar y Firmar Bitácora
+          </button>
+
+          <!-- 3. Imprimir constancia concluida -->
+          <button *ngIf="c.estado === 'CONCLUIDA' || c.bitacora_acuerdos" 
+                  class="btn-print" 
+                  (click)="imprimirComprobante(c)">
+            🖨️ Imprimir Constancia Firmada
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. MODAL: PROYECCIÓN DEL QR (DOCENTE)                    -->
+  <!-- ========================================================= -->
+  <div *ngIf="citaParaQr" class="modal-backdrop-pro" (click)="cerrarModalQrDocente()">
+    <div class="modal-qr-box" (click)="$event.stopPropagation()">
+      <div class="qr-header">
+        <h3>📱 Escaneo de Asistencia Dual</h3>
+        <p>Muestra este código al alumno para confirmar que ambos están reunidos:</p>
+      </div>
+
+      <div class="qr-canvas-wrapper">
+        <qrcode [qrdata]="qrPayloadString" [width]="240" [errorCorrectionLevel]="'M'"></qrcode>
+      </div>
+
+      <div class="token-copy-box">
+        <small>Código de Token Dinámico:</small>
+        <code>{{ qrPayloadString }}</code>
+      </div>
+
+      <button class="btn-close-pro" (click)="cerrarModalQrDocente()">Cerrar Ventana</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 4. MODAL: ESCANEO / VALIDACIÓN DE QR (ALUMNO)             -->
+  <!-- ========================================================= -->
+  <div *ngIf="citaParaEscanear" class="modal-backdrop-pro" (click)="cerrarModalEscanearAlumno()">
+    <div class="modal-scan-box" (click)="$event.stopPropagation()">
+      <div class="qr-header">
+        <h3>📸 Confirmar Asistencia con el Docente</h3>
+        <p>Ingresa el código detectado en la pantalla del profesor:</p>
+      </div>
+
+      <div class="input-field">
+        <label>Token del Código QR:</label>
+        <input type="text" placeholder="Pega o escanea el token AGPAA..." [(ngModel)]="tokenIngresadoAlumno" />
+      </div>
+
+      <div class="modal-actions-grid">
+        <button class="btn-primary-guinda" (click)="confirmarQrAlumno()">🚀 Validar y Comenzar Reunión</button>
+        <button class="btn-secondary-cancel" (click)="cerrarModalEscanearAlumno()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 5. MODAL: REDACCIÓN DE BITÁCORA (ALUMNO + AUTOLLENADO)    -->
+  <!-- ========================================================= -->
+  <div *ngIf="citaParaBitacoraAlumno" class="modal-backdrop-pro" (click)="citaParaBitacoraAlumno = null">
+    <div class="modal-bitacora-pro" (click)="$event.stopPropagation()">
+      <h3>📝 Redactar Bitácora de la Asesoría</h3>
+      <p>Completa lo trabajado en la sesión para que tu profesor lo valide y firme:</p>
+
+      <!-- BOTONES DE AUTOLLENADO RÁPIDO -->
+      <div class="quick-fill-container">
+        <span class="qf-label">⚡ Llenado Rápido con 1 Clic:</span>
+        <div class="qf-buttons">
+          <button type="button" class="btn-chip" (click)="aplicarPlantillaRapida('EXITOSA')">
+            🎯 Se cumplió el propósito
+          </button>
+          <button type="button" class="btn-chip" (click)="aplicarPlantillaRapida('DUDA_PROYECTO')">
+            💻 Revisión de Código / Proyecto
+          </button>
+          <button type="button" class="btn-chip" (click)="aplicarPlantillaRapida('INCONCLUSA')">
+            ⏳ No se terminó / Segunda sesión
+          </button>
+          <button type="button" class="btn-chip" (click)="aplicarPlantillaRapida('INASISTENCIA')">
+            ❌ No se presentó el alumno
+          </button>
+        </div>
+      </div>
+
+      <form (submit)="enviarBitacoraAlumno()">
+        <div class="input-field">
+          <label>Acuerdos y Temas Abordados:</label>
+          <textarea rows="3" [(ngModel)]="bitacoraAlumnoForm.acuerdos" name="acuerdos" required></textarea>
+        </div>
+        <div class="input-field">
+          <label>Observaciones del Alumno:</label>
+          <textarea rows="2" [(ngModel)]="bitacoraAlumnoForm.observaciones" name="observaciones"></textarea>
+        </div>
+        <div class="modal-actions-grid">
+          <button type="submit" class="btn-primary-azul">📨 Enviar a Firma del Profesor</button>
+          <button type="button" class="btn-secondary-cancel" (click)="citaParaBitacoraAlumno = null">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 6. MODAL: FIRMA DIGITAL DEL DOCENTE                       -->
+  <!-- ========================================================= -->
+  <div *ngIf="citaParaFirmaDocente" class="modal-backdrop-pro" (click)="citaParaFirmaDocente = null">
+    <div class="modal-firma-box" (click)="$event.stopPropagation()">
+      <h3>🖋️ Firma Digital de Bitácora Docente</h3>
+      <div class="resumen-alumno-box">
+        <p><b>Reporte enviado por el alumno:</b></p>
+        <p class="acuerdos-quote">"{{ citaParaFirmaDocente.bitacora_acuerdos || 'Sin acuerdos reportados' }}"</p>
+      </div>
+
+      <div class="input-field">
+        <label>Nota de Validación Docente:</label>
+        <input type="text" [(ngModel)]="firmaDocenteForm.notaDocente" />
+      </div>
+
+      <div class="modal-actions-grid">
+        <button class="btn-primary-guinda" (click)="firmarBitacoraDocente()">✍️ Firmar y Concluir Asesoría</button>
+        <button class="btn-secondary-cancel" (click)="citaParaFirmaDocente = null">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+</div>

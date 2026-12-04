@@ -1,0 +1,275 @@
+<div class="mapa-pro-wrapper">
+  <!-- Cabecera con Botones Interactivos PB, P1, P2 -->
+  <div class="mapa-pro-header">
+    <div class="title-group">
+      <h3>🗺️ Plano Arquitectónico Integral — ESCOM IPN</h3>
+      <div *ngIf="docenteSeleccionado" class="badge-active-doc">
+        📍 Ubicando: <b>{{ docenteSeleccionado.nombre_completo }}</b> | Cubículo: <b>{{ docenteSeleccionado.cubiculo }}</b> (Salón {{ docenteSeleccionado.salon }})
+      </div>
+    </div>
+
+    <div class="level-controls">
+      <button class="btn-lvl" [class.active]="nivelActivo === 'PB'" (click)="setNivel('PB')">Planta Baja (PB)</button>
+      <button class="btn-lvl" [class.active]="nivelActivo === 'P1'" (click)="setNivel('P1')">Primer Piso (P1)</button>
+      <button class="btn-lvl" [class.active]="nivelActivo === 'P2'" (click)="setNivel('P2')">Segundo Piso (P2)</button>
+    </div>
+  </div>
+
+  <div class="plano-pro-container">
+    <!-- ELEMENTOS FUERA DEL MARCO NORTE -->
+    <div class="fuera-marco-norte">
+      <div class="walmart-badge">Walmart ✴️</div>
+      <div class="acceso-batiz-box">
+        <span class="text-batiz">Entrada<br>Av. Juan de Dios Bátiz</span>
+        <span class="arrow-batiz">⬇️</span>
+      </div>
+      <div class="estacionamiento-motos">
+        Estacionamiento<br>Motocicletas
+      </div>
+    </div>
+
+    <!-- MARCO PRINCIPAL NEGRO DEL PLANO -->
+    <div class="plano-borde-principal">
+      
+      <!-- FILA SUPERIOR: Bicis, Edificio 2, Edificio 4, Palapas IA -->
+      <div class="plano-fila-top">
+        <div class="caja-bicis">
+          Estacionamiento<br>Bicicletas
+        </div>
+
+        <!-- Edificio 2 (Dinámico según nivel) -->
+        <div class="edificio-bloque">
+          <div class="ed-title">Edificio 2</div>
+          <div class="ed-tabla-nivel">
+            <div class="piso-row">
+              <span *ngFor="let item of ed2Data[nivelActivo].izq" 
+                    class="cell" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell escalera">≡</span>
+              
+              <span *ngFor="let item of ed2Data[nivelActivo].der" 
+                    class="cell" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell cell-wc">WC</span>
+              <span class="tag-nivel">{{ nivelActivo }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edificio 4 (Dinámico según nivel) -->
+        <div class="edificio-bloque">
+          <div class="ed-title">Edificio 4</div>
+          <div class="ed-tabla-nivel">
+            <div class="piso-row">
+              <span *ngFor="let item of ed4Data[nivelActivo].izq" 
+                    class="cell" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell escalera">≡</span>
+              
+              <span *ngFor="let item of ed4Data[nivelActivo].der" 
+                    class="cell" 
+                    [class.cell-doble]="ed4Data[nivelActivo].dobleDer"
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell cell-wc">WC</span>
+              <span class="tag-nivel">{{ nivelActivo }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Palapas IA -->
+        <div class="bloque-area palapas-ia">
+          <h2>Palapas<br>IA</h2>
+        </div>
+      </div>
+
+      <!-- FILA CENTRAL: Auditorio, Gobierno, Explanada, Letras, Labs, Edificio 5 -->
+      <div class="plano-fila-centro">
+        <div class="caja-auditorio">
+          Auditorio
+        </div>
+
+        <div class="caja-gobierno">
+          Edificio de<br>Gobierno
+        </div>
+
+        <div class="explanada-box">
+          Explanada
+        </div>
+
+        <div class="letras-verticales-box">
+          <span>Letras</span>
+        </div>
+
+        <div class="caja-laboratorios">
+          Edificio de<br>Laboratorios
+        </div>
+
+        <!-- Edificio 5 (Dinámico según nivel) -->
+        <div class="edificio-5-wrapper">
+          <div class="ed5-header-title">Edificio 5</div>
+          <div class="ed5-anillo-caja">
+            <!-- Ala Norte Invertida -->
+            <div class="piso-row-mini">
+              <span class="tag-nivel-mini">{{ nivelActivo }}</span>
+              <span class="cell-mini cell-wc">WC</span>
+              <span *ngFor="let s of ed5Norte[nivelActivo]" class="cell-mini rotado">{{ s }}</span>
+              <span class="cell-mini cell-wc">WC</span>
+            </div>
+
+            <!-- Patio Central Negro -->
+            <div class="ed5-centro-patio">
+              <div class="ed5-pasillo-izq">≡≡≡</div>
+              <div class="ed5-patio-negro"></div>
+              <div class="ed5-pasillo-der">≡≡≡</div>
+            </div>
+
+            <!-- Ala Sur -->
+            <div class="piso-row-mini">
+              <span class="cell-mini cell-wc">WC</span>
+              <span *ngFor="let s of ed5Sur[nivelActivo]" 
+                    class="cell-mini" 
+                    [class.cell-target-animated]="esSalonDestacado(s)" 
+                    (click)="abrirModal(s)">{{ s }}</span>
+              <span class="cell-mini cell-wc">WC</span>
+              <span class="tag-nivel-mini">{{ nivelActivo }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILA INFERIOR: Palapas Gestión, Edificio 1, Edificio 3, Área Deportiva -->
+      <div class="plano-fila-inferior-1">
+        <div class="bloque-area palapas-gestion">
+          <h2>Palapas<br>Gestion Escolar</h2>
+        </div>
+
+        <!-- Edificio 1 (Dinámico e invertido) -->
+        <div class="edificio-bloque invertido">
+          <div class="ed-tabla-nivel">
+            <div class="piso-row">
+              <span *ngFor="let item of ed1Data[nivelActivo].izq" 
+                    class="cell rotado" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell escalera">≡</span>
+              
+              <span *ngFor="let item of ed1Data[nivelActivo].der" 
+                    class="cell rotado" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell cell-wc rotado">WC</span>
+              <span class="tag-nivel rotado">{{ nivelActivo }}</span>
+            </div>
+          </div>
+          <div class="ed-title rotado">Edificio 1</div>
+        </div>
+
+        <!-- Edificio 3 (Dinámico e invertido) -->
+        <div class="edificio-bloque invertido">
+          <div class="ed-tabla-nivel">
+            <div class="piso-row">
+              <span *ngFor="let item of ed3Data[nivelActivo].izq" 
+                    class="cell rotado" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell escalera">≡</span>
+              
+              <span *ngFor="let item of ed3Data[nivelActivo].der" 
+                    class="cell rotado" 
+                    [class.cell-target-animated]="esSalonDestacado(item)" 
+                    (click)="abrirModal(item)">{{ item }}</span>
+              
+              <span class="cell cell-wc rotado">WC</span>
+              <span class="tag-nivel rotado">{{ nivelActivo }}</span>
+            </div>
+          </div>
+          <div class="ed-title rotado">Edificio 3</div>
+        </div>
+
+        <!-- Área Deportiva Derecha -->
+        <div class="bloque-area area-deportiva-der">
+          <h2>Área<br>Deportiva</h2>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL DUAL LADO A LADO -->
+  <div *ngIf="salonModal" class="modal-backdrop-dual" (click)="cerrarModal()">
+    <div class="modal-content-dual" (click)="$event.stopPropagation()">
+      <div class="modal-header-dual">
+        <div>
+          <h3>📍 Inspección Detallada de Espacio — Salón {{ salonModal }}</h3>
+          <p>Nivel Actual: <b>{{ nivelActivo }}</b> | Ubicación Interna del Cubículo</p>
+        </div>
+        <button class="btn-close-dual" (click)="cerrarModal()">✕</button>
+      </div>
+
+      <div class="dual-view-grid">
+        <div class="edificio-floor-card">
+          <span class="floor-badge-tag">Planta: {{ nivelActivo }}</span>
+          <div class="ed-card-title">Salón {{ salonModal }}</div>
+          <div class="ed-floor-frame">
+            <div class="cell cell-target-animated" style="padding: 16px 28px; font-size: 1.1rem;">
+              Salón {{ salonModal }}
+            </div>
+          </div>
+        </div>
+
+        <div class="salon-blueprint-card">
+          <div *ngIf="docenteSeleccionado" class="docente-banner-mini">
+            <span class="doc-avatar">👨‍🏫</span>
+            <div>
+              <h5>{{ docenteSeleccionado.nombre_completo }}</h5>
+              <p>Cubículo asignado: <span class="cub-badge-red">{{ cubiculoModal }}</span></p>
+            </div>
+          </div>
+
+          <div class="blueprint-topview-inner">
+            <div class="door-tag-inner">🚪 PUERTA DE ENTRADA AL SALÓN</div>
+            <div class="blueprint-grid-inner">
+              <div class="bp-cell" [class.cub-target]="cubiculoModal === 'C-101'">
+                <div class="pin-icon" *ngIf="cubiculoModal === 'C-101'">📍</div>
+                <div class="cub-code">C-101</div>
+              </div>
+              <div class="bp-cell" [class.cub-target]="cubiculoModal === 'C-102'">
+                <div class="pin-icon" *ngIf="cubiculoModal === 'C-102'">📍</div>
+                <div class="cub-code">C-102</div>
+              </div>
+              <div class="bp-cell" [class.cub-target]="cubiculoModal === 'C-103'">
+                <div class="pin-icon" *ngIf="cubiculoModal === 'C-103'">📍</div>
+                <div class="cub-code">C-103</div>
+              </div>
+              <div class="bp-cell" [class.cub-target]="cubiculoModal === 'C-104'">
+                <div class="pin-icon" *ngIf="cubiculoModal === 'C-104'">📍</div>
+                <div class="cub-code">C-104</div>
+              </div>
+              <div class="bp-cell" [class.cub-target]="cubiculoModal === 'C-105'">
+                <div class="pin-icon" *ngIf="cubiculoModal === 'C-105'">📍</div>
+                <div class="cub-code">C-105</div>
+              </div>
+              <div class="bp-cell" [class.cub-target]="cubiculoModal === 'C-106'">
+                <div class="pin-icon" *ngIf="cubiculoModal === 'C-106'">📍</div>
+                <div class="cub-code">C-106</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-close-bottom" (click)="cerrarModal()">Cerrar Vista Detallada</button>
+    </div>
+  </div>
+</div>
