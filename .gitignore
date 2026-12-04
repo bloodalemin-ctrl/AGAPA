@@ -1,0 +1,18 @@
+# Secretos y configuración local (NUNCA subir)
+.env
+*.env
+!.env.example
+application-local.properties
+
+# Salidas de compilación
+agpaa/bin/
+agpaa/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Varios
+*.log
+.DS_Store
+Thumbs.db
+.idea/
