@@ -29,12 +29,14 @@ public class CitaService {
     private final CitaAsesoriaRepository citaRepo;
     private final UsuarioRepository usuarioRepo;
     private final DocenteRepository docenteRepo;
+    private final EmailService emailService;
 
     public CitaService(CitaAsesoriaRepository citaRepo, UsuarioRepository usuarioRepo,
-                       DocenteRepository docenteRepo) {
+                       DocenteRepository docenteRepo, EmailService emailService) {
         this.citaRepo = citaRepo;
         this.usuarioRepo = usuarioRepo;
         this.docenteRepo = docenteRepo;
+        this.emailService = emailService;
     }
 
     // ------------------------------------------------------------------ consultas
@@ -103,7 +105,16 @@ public class CitaService {
         c.setDuracionMinutos(ReglasNegocio.DURACION_BLOQUE_MIN);
         c.setModalidad(normalizarModalidad(r.modalidad()));
         c.setEnlaceReunion(r.enlaceReunion());
-        return citaRepo.save(c);
+        c = citaRepo.save(c);
+
+        // Correo automático 1: aviso al docente de la nueva solicitud
+        emailService.enviar(docente.getUsuario().getCorreoInstitucional(),
+                "Nueva solicitud de asesoría",
+                "<p>Hola " + docente.getUsuario().getNombreCompleto() + ",</p>"
+                        + "<p><b>" + alumno.getNombreCompleto() + "</b> (" + alumno.getCorreoInstitucional()
+                        + ") solicitó una asesoría:</p>" + detalle(c)
+                        + "<p>Ingresa a AGPAA para aceptarla o rechazarla.</p>");
+        return c;
     }
 
     // ------------------------------------------------------------------ respuesta del docente
@@ -121,7 +132,16 @@ public class CitaService {
         }
         c.setEstado(aceptar ? EstadoCita.ACEPTADA : EstadoCita.RECHAZADA);
         if (enlace != null && !enlace.isBlank()) c.setEnlaceReunion(enlace.trim());
-        return citaRepo.save(c);
+        c = citaRepo.save(c);
+
+        // Correo automático 2: aviso al alumno de la respuesta del docente
+        emailService.enviar(c.getAlumno().getCorreoInstitucional(),
+                aceptar ? "Tu asesoría fue ACEPTADA" : "Tu asesoría fue RECHAZADA",
+                "<p>Hola " + c.getAlumno().getNombreCompleto() + ",</p>"
+                        + "<p>El profesor <b>" + c.getDocente().getUsuario().getNombreCompleto() + "</b> "
+                        + (aceptar ? "<span style='color:green'>aceptó</span>" : "<span style='color:#b00'>rechazó</span>")
+                        + " tu solicitud:</p>" + detalle(c));
+        return c;
     }
 
     // ------------------------------------------------------------------ CRUD genérico
@@ -140,11 +160,19 @@ public class CitaService {
         }
         c.setFecha(fecha);
         c.setHora(hora);
+        boolean seCancela = estado == EstadoCita.CANCELADA && c.getEstado() != EstadoCita.CANCELADA;
         c.setEstado(estado);
         if (r.materiaTema() != null && !r.materiaTema().isBlank()) c.setMateriaTema(r.materiaTema().trim());
         if (r.modalidad() != null) c.setModalidad(normalizarModalidad(r.modalidad()));
         if (r.enlaceReunion() != null) c.setEnlaceReunion(r.enlaceReunion());
-        return CitaResponse.de(citaRepo.save(c));
+        c = citaRepo.save(c);
+        if (seCancela) {
+            // Correo automático 3: cancelación, a ambas partes
+            String cuerpo = "<p>La siguiente asesoría fue <b>CANCELADA</b>:</p>" + detalle(c);
+            emailService.enviar(c.getAlumno().getCorreoInstitucional(), "Asesoría cancelada", cuerpo);
+            emailService.enviar(c.getDocente().getUsuario().getCorreoInstitucional(), "Asesoría cancelada", cuerpo);
+        }
+        return CitaResponse.de(c);
     }
 
     @Transactional
@@ -237,6 +265,25 @@ public class CitaService {
             throw new BadRequestException("No se permiten asesorías en horario de receso institucional "
                     + "(10:00–10:30 y 17:30–18:00). El bloque de 90 min no debe cruzarlos.");
         }
+    }
+
+    /** Tabla HTML con los datos de la cita para los correos. */
+    private String detalle(CitaAsesoriaModel c) {
+        return "<table style='border-collapse:collapse'>"
+                + fila("Folio", "AGPAA-CITA-" + c.getIdCita())
+                + fila("Tema", c.getMateriaTema())
+                + fila("Fecha", c.getFecha().toString())
+                + fila("Hora", c.getHora() + " (" + c.getDuracionMinutos() + " min)")
+                + fila("Modalidad", c.getModalidad())
+                + fila("Lugar / enlace", c.getEnlaceReunion() != null ? c.getEnlaceReunion()
+                        : "Cubículo " + c.getDocente().getCubiculoNumero())
+                + fila("Estado", c.getEstado().name())
+                + "</table>";
+    }
+
+    private static String fila(String k, String v) {
+        return "<tr><td style='padding:4px 10px;color:#666'>" + k + "</td><td style='padding:4px 10px'><b>"
+                + (v == null ? "-" : v) + "</b></td></tr>";
     }
 
     private String normalizarModalidad(String m) {

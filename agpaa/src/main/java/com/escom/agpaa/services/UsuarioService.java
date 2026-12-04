@@ -28,13 +28,16 @@ public class UsuarioService {
     private final DocenteRepository docenteRepo;
     private final DepartamentoRepository departamentoRepo;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
 
     public UsuarioService(UsuarioRepository usuarioRepo, DocenteRepository docenteRepo,
-                          DepartamentoRepository departamentoRepo, PasswordEncoder passwordEncoder) {
+                          DepartamentoRepository departamentoRepo, PasswordEncoder passwordEncoder,
+                          EmailService emailService) {
         this.usuarioRepo = usuarioRepo;
         this.docenteRepo = docenteRepo;
         this.departamentoRepo = departamentoRepo;
         this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
     }
 
     /** CU-01: valida credenciales y devuelve los datos de sesión. */
@@ -97,6 +100,12 @@ public class UsuarioService {
             departamentoRepo.findById(1).ifPresent(d::setDepartamento);
             docenteRepo.save(d);
         }
+
+        // Correo automático: bienvenida
+        emailService.enviar(u.getCorreoInstitucional(), "Bienvenido(a) a AGPAA",
+                "<p>Hola " + u.getNombreCompleto() + ",</p><p>Tu cuenta con rol <b>" + rol.name()
+                        + "</b> fue creada correctamente. Ya puedes iniciar sesión con <b>"
+                        + u.getCorreoInstitucional() + "</b>.</p>");
         return u;
     }
 
