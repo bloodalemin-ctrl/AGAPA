@@ -4,18 +4,10 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+/** Cita de asesoría entre un alumno y un docente. */
 @Entity
 @Table(name = "citas_asesoria")
 public class CitaAsesoriaModel {
-
-    public enum EstadoCita {
-        PENDIENTE,
-        ACEPTADA,
-        EN_CURSO,
-        CONCLUIDA,
-        RECHAZADA,
-        CANCELADA
-    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,16 +32,16 @@ public class CitaAsesoriaModel {
     private LocalTime hora;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "estado", nullable = false)
+    @Column(name = "estado", nullable = false, length = 20)
     private EstadoCita estado = EstadoCita.PENDIENTE;
 
     @Column(name = "duracion_minutos")
-    private Integer duracionMinutos = 30;
+    private Integer duracionMinutos = 90; // RN-03: bloques fijos de 90 min
 
-    @Column(name = "modalidad")
+    @Column(name = "modalidad", length = 30)
     private String modalidad = "PRESENCIAL";
 
-    @Column(name = "enlace_reunion")
+    @Column(name = "enlace_reunion", length = 255)
     private String enlaceReunion;
 
     @Column(name = "checkin_alumno")
@@ -114,4 +106,4 @@ public class CitaAsesoriaModel {
 
     public Boolean getAsistioAlumno() { return asistioAlumno; }
     public void setAsistioAlumno(Boolean asistioAlumno) { this.asistioAlumno = asistioAlumno; }
-}
+}

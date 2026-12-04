@@ -3,41 +3,49 @@ package com.escom.agpaa.models;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/** Usuario del sistema (alumno, docente o administrador). */
 @Entity
 @Table(name = "usuarios")
 public class UsuarioModel {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_usuario")
     private Long idUsuario;
 
-    @Column(name = "boleta_empleado", unique = true)
+    @Column(name = "boleta_empleado", unique = true, length = 20)
     private String boletaEmpleado;
 
-    @Column(nullable = false)
+    @Column(name = "nombre", nullable = false, length = 100)
     private String nombre;
 
-    @Column(name = "primer_apellido", nullable = false)
+    @Column(name = "primer_apellido", nullable = false, length = 100)
     private String primerApellido;
 
-    @Column(name = "segundo_apellido")
+    @Column(name = "segundo_apellido", length = 100)
     private String segundoApellido;
 
-    @Column(name = "correo_institucional", unique = true, nullable = false)
+    @Column(name = "correo_institucional", unique = true, nullable = false, length = 150)
     private String correoInstitucional;
 
-    @Column(name = "password_hash", nullable = false)
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "rol", nullable = false, length = 20)
     private RolUsuario rol;
 
     @Column(name = "fecha_registro")
     private LocalDateTime fechaRegistro = LocalDateTime.now();
 
+    @Column(name = "activo")
     private Boolean activo = true;
 
-    // Getters y Setters
+    /** Nombre + primer apellido, como lo muestra el frontend. */
+    public String getNombreCompleto() {
+        return nombre + " " + primerApellido;
+    }
+
     public Long getIdUsuario() { return idUsuario; }
     public void setIdUsuario(Long idUsuario) { this.idUsuario = idUsuario; }
     public String getBoletaEmpleado() { return boletaEmpleado; }
