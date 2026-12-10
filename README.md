@@ -2,15 +2,10 @@
 
 Segundo Avance del proyecto. API REST en **Spring Boot 4.1.1 / Java 17** con base de datos
 **PostgreSQL en Supabase**, gestión de archivos, correos automáticos por SMTP, documentación
-**Swagger (springdoc 3.x)** y despliegue con **Docker en Render**. El frontend Angular 21 es opcional.
+**Swagger (springdoc 3.x)** y despliegue con **Docker en Render**. 
 
-| Recurso | URL |
-|---|---|
-| API pública | `https://<TU-SERVICIO>.onrender.com` |
-| Swagger UI | `https://<TU-SERVICIO>.onrender.com/swagger-ui/index.html` |
-| OpenAPI JSON | `https://<TU-SERVICIO>.onrender.com/v3/api-docs` |
+URL: https://agpaa-api.onrender.com
 
-> Plan gratuito de Render: tras ~15 min sin tráfico la instancia se duerme; la primera petición tarda ~50 s.
 
 ## Usuarios de prueba (contraseña `Test1234!`)
 
@@ -71,7 +66,7 @@ Abre `http://localhost:8080/swagger-ui/index.html`.
 Base de datos: ejecuta `agpaa/db/agpaa.sql` en el SQL Editor de Supabase (o en un PostgreSQL local).
 La app arranca con `ddl-auto=validate`: Hibernate solo comprueba que el esquema coincida.
 
-Frontend (opcional):
+
 
 ```bash
 cd frontend && npm install && npm start   # http://localhost:4200
