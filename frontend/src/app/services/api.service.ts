@@ -6,14 +6,11 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class ApiService {
-  // Local → backend en tu máquina; desplegado → API pública en Render (ajusta si tu servicio se llama distinto)
-  private baseUrl = location.hostname === 'localhost'
-    ? 'http://localhost:8080/api'
-    : 'https://agpaa-api.onrender.com/api';
+
+  private baseUrl = 'https://agpaa-api.onrender.com/api';
 
   constructor(private http: HttpClient) {}
 
-  // --- CRUD genérico (panel de administrador y vistas de gestión) ---
   listar(ruta: string): Observable<any> {
     return this.http.get(`${this.baseUrl}/${ruta}`);
   }
@@ -101,24 +98,25 @@ export class ApiService {
     formData.append('archivo', archivo);
     return this.http.post(`${this.baseUrl}/docentes/${idDocente}/importar-horario-pdf`, formData);
   }
+
   confirmarAsistencia(idCita: number, rol: string): Observable<any> {
-  return this.http.patch(`${this.baseUrl}/asesorias/${idCita}/confirmar-asistencia?rol=${rol}`, {});
-}
-// En ApiService:
-toggleEmergenciaDocente(idDocente: number, noDisponible: boolean): Observable<any> {
-  return this.http.patch(`${this.baseUrl}/docentes/${idDocente}/emergencia?noDisponible=${noDisponible}`, {});
-}
+    return this.http.patch(`${this.baseUrl}/asesorias/${idCita}/confirmar-asistencia?rol=${rol}`, {});
+  }
 
-validarQrAsistencia(idCita: number, tokenQr: string): Observable<any> {
-  return this.http.post(`${this.baseUrl}/asesorias/${idCita}/validar-qr`, { token_qr: tokenQr });
-}
+  toggleEmergenciaDocente(idDocente: number, noDisponible: boolean): Observable<any> {
+    return this.http.patch(`${this.baseUrl}/docentes/${idDocente}/emergencia?noDisponible=${noDisponible}`, {});
+  }
 
-enviarBitacoraAlumno(idCita: number, payload: { acuerdos: string; observaciones: string }): Observable<any> {
-  return this.http.post(`${this.baseUrl}/asesorias/${idCita}/bitacora-alumno`, payload);
-}
+  validarQrAsistencia(idCita: number, tokenQr: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/asesorias/${idCita}/validar-qr`, { token_qr: tokenQr });
+  }
 
-firmarBitacoraDocente(idCita: number, payload: { asistio: boolean; notaDocente: string }): Observable<any> {
-  return this.http.patch(`${this.baseUrl}/asesorias/${idCita}/firmar-bitacora`, payload);
-}
+  enviarBitacoraAlumno(idCita: number, payload: { acuerdos: string; observaciones: string }): Observable<any> {
+    return this.http.post(`${this.baseUrl}/asesorias/${idCita}/bitacora-alumno`, payload);
+  }
 
-}
+  firmarBitacoraDocente(idCita: number, payload: { asistio: boolean; notaDocente: string }): Observable<any> {
+    return this.http.patch(`${this.baseUrl}/asesorias/${idCita}/firmar-bitacora`, payload);
+  }
+
+}
