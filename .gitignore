@@ -1,12 +1,12 @@
-# Secretos y configuración local (NUNCA subir)
+# Secretos y configuracion local (NUNCA subir)
 .env
 *.env
 !.env.example
 application-local.properties
 
-# Salidas de compilación
+# Salidas de compilacion
 agpaa/bin/
-agpaa/target/
+#agpaa/target/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
