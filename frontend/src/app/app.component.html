@@ -24,12 +24,205 @@
       <button *ngIf="rol === 'ALUMNO'" class="nav-item-btn" [class.active]="activeTab === 'crear-cita'" (click)="activeTab = 'crear-cita'">
         📅 Agendar Asesoría
       </button>
-      <button class="nav-item-btn" [class.active]="activeTab === 'citas'" (click)="cargarCitas(); activeTab = 'citas'">
+      <button *ngIf="rol === 'ADMIN'" class="nav-item-btn" [class.active]="activeTab === 'admin'" (click)="activeTab = 'admin'">
+        🛠️ Administración
+      </button>
+      <button *ngIf="rol === 'ALUMNO' || rol === 'DOCENTE'" class="nav-item-btn" [class.active]="activeTab === 'citas'" (click)="cargarCitas(); activeTab = 'citas'">
         📋 Mis Citas y Bitácoras
+      </button>
+      <button class="nav-item-btn" [class.active]="activeTab === 'perfil'" (click)="activeTab = 'perfil'">
+        👤 Mi perfil
       </button>
       <button class="nav-item-btn btn-exit" (click)="logout()">🚪 Salir ({{ usuario }})</button>
     </ng-container>
   </nav>
+
+  <!-- ========================================================= -->
+  <!-- 0. VISTA: INICIO DE SESIÓN Y REGISTRO DE ALUMNO          -->
+  <!-- ========================================================= -->
+  <div *ngIf="activeTab === 'login' && !token">
+
+    <!-- Inicio de sesión (CU-01) -->
+    <div *ngIf="vistaAuth === 'login'" class="portal-card auth-card">
+      <div class="card-icon-header">🔐</div>
+      <h2>Iniciar sesión</h2>
+      <p class="subtitle">Usa tu correo institucional del IPN</p>
+
+      <form (ngSubmit)="onLogin()">
+        <div class="input-field">
+          <label for="login-correo">Correo institucional</label>
+          <input id="login-correo" name="correo" type="email" required autocomplete="username"
+                 placeholder="usuario@alumno.ipn.mx" [(ngModel)]="loginForm.correo" />
+        </div>
+        <div class="input-field">
+          <label for="login-pass">Contraseña</label>
+          <input id="login-pass" name="password" type="password" required autocomplete="current-password"
+                 [(ngModel)]="loginForm.password" />
+        </div>
+        <button type="submit" class="btn-primary-guinda btn-lg" [disabled]="cargando">
+          {{ cargando ? 'Conectando con el servidor…' : 'Entrar' }}
+        </button>
+      </form>
+
+      <p *ngIf="cargando" class="subtitle" style="margin-top: 12px;">
+        Si es la primera visita del día el servidor puede tardar hasta un minuto en despertar.
+      </p>
+      <p class="subtitle" style="margin-top: 18px;">
+        ¿Eres alumno y no tienes cuenta?
+        <a href="#" (click)="vistaAuth = 'registro'; $event.preventDefault()">Regístrate aquí</a>
+      </p>
+    </div>
+
+    <!-- Registro de alumno (CU-02) -->
+    <div *ngIf="vistaAuth === 'registro'" class="portal-card auth-card-lg">
+      <div class="card-icon-header">🎓</div>
+      <h2>Registro de alumno</h2>
+      <p class="subtitle">Solo correos <b>&#64;alumno.ipn.mx</b>. La boleta es obligatoria.</p>
+
+      <form (ngSubmit)="onRegistro()">
+        <div class="grid-two-inputs">
+          <div class="input-field">
+            <label for="reg-boleta">Boleta</label>
+            <input id="reg-boleta" name="boleta" maxlength="20" required [(ngModel)]="regForm.boleta" placeholder="2023630001" />
+          </div>
+          <div class="input-field">
+            <label for="reg-nombre">Nombre(s)</label>
+            <input id="reg-nombre" name="nombre" maxlength="100" required [(ngModel)]="regForm.nombre" />
+          </div>
+        </div>
+        <div class="grid-two-inputs">
+          <div class="input-field">
+            <label for="reg-ap1">Primer apellido</label>
+            <input id="reg-ap1" name="primerApellido" maxlength="100" required [(ngModel)]="regForm.primerApellido" />
+          </div>
+          <div class="input-field">
+            <label for="reg-ap2">Segundo apellido</label>
+            <input id="reg-ap2" name="segundoApellido" maxlength="100" [(ngModel)]="regForm.segundoApellido" />
+          </div>
+        </div>
+        <div class="input-field">
+          <label for="reg-correo">Correo institucional</label>
+          <input id="reg-correo" name="correo" type="email" required [(ngModel)]="regForm.correo" placeholder="nombre@alumno.ipn.mx" />
+        </div>
+        <div class="input-field">
+          <label for="reg-pass">Contraseña (mínimo 6 caracteres)</label>
+          <input id="reg-pass" name="pass" type="password" minlength="6" required autocomplete="new-password" [(ngModel)]="regForm.pass" />
+        </div>
+        <button type="submit" class="btn-primary-guinda btn-lg" [disabled]="cargando">
+          {{ cargando ? 'Registrando…' : 'Crear cuenta' }}
+        </button>
+      </form>
+
+      <p class="subtitle" style="margin-top: 18px;">
+        ¿Ya tienes cuenta?
+        <a href="#" (click)="vistaAuth = 'login'; $event.preventDefault()">Inicia sesión</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 0.1 VISTA: AGENDAR ASESORÍA (alumno) + DIRECTORIO + MAPA  -->
+  <!-- ========================================================= -->
+  <div *ngIf="activeTab === 'crear-cita' && token && rol === 'ALUMNO'">
+
+    <!-- Directorio de docentes (CU-06) -->
+    <div class="citas-header">
+      <h2>👩‍🏫 Directorio de profesores</h2>
+      <p>Elige un profesor para agendar y ver su cubículo en el plano.</p>
+    </div>
+
+    <div *ngIf="docentes.length === 0" class="empty-box">
+      <div class="empty-icon">⏳</div>
+      <p>Cargando profesores… (si el servidor estaba dormido puede tardar un poco)</p>
+    </div>
+
+    <div class="docentes-grid-cards">
+      <div *ngFor="let d of docentes" class="doc-card-pro"
+           [class.doc-active]="docenteSeleccionado?.id_docente === d.id_docente"
+           (click)="seleccionarDocente(d)">
+        <div class="doc-avatar-box">👨‍🏫</div>
+        <b>{{ d.nombre_completo }}</b>
+        <p class="dep-text">{{ d.departamento }}</p>
+        <span class="cubiculo-pill">Cubículo {{ d.cubiculo }}</span>
+        <p class="horario-text">🕒 {{ d.horario }}</p>
+        <p class="horario-text">{{ d.estado === 'Disponible' ? '🟢 Disponible' : '🔴 No disponible' }}</p>
+        <button type="button" class="btn-pin-map" (click)="seleccionarDocente(d); $event.stopPropagation()">
+          📍 Seleccionar y ubicar en el mapa
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="docenteSeleccionado" style="margin: 24px 0;">
+      <app-mapa [docenteSeleccionado]="docenteSeleccionado"></app-mapa>
+    </div>
+
+    <!-- Formulario de solicitud (CU-07 / CU-08) -->
+    <div class="portal-card agenda-card" style="margin-top: 24px;">
+      <div class="card-icon-header">📅</div>
+      <h2>Agendar asesoría</h2>
+      <p class="subtitle">Bloques de 90 minutos, de lunes a viernes, fuera de los recesos 10:00–10:30 y 17:30–18:00.</p>
+
+      <form (ngSubmit)="onCrearCita()">
+        <div class="input-field">
+          <label for="cita-docente">Profesor</label>
+          <select id="cita-docente" name="idDocente" required [(ngModel)]="citaForm.idDocente">
+            <option *ngFor="let d of docentes" [value]="d.id_docente.toString()">
+              {{ d.nombre_completo }} — {{ d.departamento }}{{ d.estado !== 'Disponible' ? ' (no disponible)' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <div class="grid-two-inputs">
+          <div class="input-field">
+            <label for="cita-fecha">Fecha</label>
+            <input id="cita-fecha" name="fecha" type="date" required [min]="fechaMinima" [(ngModel)]="citaForm.fecha" />
+          </div>
+          <div class="input-field">
+            <label for="cita-hora">Hora de inicio (bloque de 90 min)</label>
+            <select id="cita-hora" name="hora" required [(ngModel)]="citaForm.hora">
+              <option *ngFor="let h of horasCita" [value]="h">{{ h }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-two-inputs">
+          <div class="input-field">
+            <label for="cita-unidad">Unidad de aprendizaje</label>
+            <input id="cita-unidad" name="unidad" required [(ngModel)]="citaForm.unidad" placeholder="Cálculo" />
+          </div>
+          <div class="input-field">
+            <label for="cita-motivo">Tema o motivo</label>
+            <input id="cita-motivo" name="motivo" required [(ngModel)]="citaForm.motivo" placeholder="Derivadas implícitas" />
+          </div>
+        </div>
+
+        <div class="modalidad-selector-container">
+          <span class="section-label">Modalidad</span>
+          <div class="modalidad-cards-grid">
+            <div class="mod-card" [class.selected]="citaForm.modalidad === 'PRESENCIAL'" (click)="citaForm.modalidad = 'PRESENCIAL'">
+              <div class="icon">🏫</div>
+              <div class="mod-title">Presencial</div>
+              <p>En el cubículo {{ docenteDelFormulario?.cubiculo || '' }}</p>
+            </div>
+            <div class="mod-card" [class.selected]="citaForm.modalidad === 'VIRTUAL'" (click)="citaForm.modalidad = 'VIRTUAL'">
+              <div class="icon">💻</div>
+              <div class="mod-title">Virtual</div>
+              <p>Videollamada (Meet / Teams)</p>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="citaForm.modalidad === 'VIRTUAL'" class="input-field enlace-box">
+          <label for="cita-enlace">Enlace sugerido (opcional)</label>
+          <input id="cita-enlace" name="enlace" [(ngModel)]="citaForm.enlaceSugerido" placeholder="https://meet.google.com/..." />
+        </div>
+
+        <p class="subtitle">⏱️ Duración: <b>90 minutos</b> (bloque oficial ESCOM)</p>
+
+        <button type="submit" class="btn-primary-guinda btn-lg">Enviar solicitud al profesor</button>
+      </form>
+    </div>
+  </div>
 
   <!-- ========================================================= -->
   <!-- 1. VISTA: PANEL DOCENTE (Con Emergencia y Carga de PDF)  -->
@@ -49,6 +242,9 @@
         {{ docenteNoDisponible ? '✅ Restablecer Disponibilidad' : '🚨 Declarar Emergencia (No Disponible)' }}
       </button>
     </div>
+
+    <!-- Cubículo y bloques de atención (CU-12 / CU-13) -->
+    <app-mi-horario [idDocente]="+idDocenteSesion" (cambio)="cargarDocentes()"></app-mi-horario>
 
     <!-- Cargar Horario Oficial PDF -->
     <div class="sub-card pdf-uploader-card">
@@ -155,6 +351,14 @@
           <button class="btn-card-action btn-red" (click)="responderCita(c.id_cita, false)">✕ Rechazar</button>
         </div>
 
+        <!-- Cancelar (CU-14) y reprogramar -->
+        <div *ngIf="c.estado === 'PENDIENTE' || c.estado === 'ACEPTADA'" class="btn-actions-row">
+          <button *ngIf="rol === 'ALUMNO' && c.estado === 'PENDIENTE'" class="btn-card-action" (click)="reprogramarCita(c)">🔁 Reprogramar</button>
+          <button class="btn-card-action btn-red" (click)="cancelarCita(c)">🚫 Cancelar cita</button>
+        </div>
+
+        <app-archivos-cita [idCita]="c.id_cita" [idUsuario]="+idUsuario"></app-archivos-cita>
+
         <!-- ======================================== -->
         <!-- GESTIÓN DE BITÁCORAS                     -->
         <!-- ======================================== -->
@@ -184,6 +388,9 @@
       </div>
     </div>
   </div>
+
+  <app-admin *ngIf="activeTab === 'admin' && token && rol === 'ADMIN'" [idUsuario]="+idUsuario"></app-admin>
+  <app-mi-perfil *ngIf="activeTab === 'perfil' && token" [idUsuario]="+idUsuario"></app-mi-perfil>
 
   <!-- ========================================================= -->
   <!-- 3. MODAL: PROYECCIÓN DEL QR (DOCENTE)                    -->
@@ -297,4 +504,4 @@
     </div>
   </div>
 
-</div>
+</div>

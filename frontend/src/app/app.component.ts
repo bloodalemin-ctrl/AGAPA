@@ -4,11 +4,16 @@ import { FormsModule } from '@angular/forms';
 import { QRCodeComponent } from 'angularx-qrcode'; // <-- Módulo QR
 import { ApiService } from './services/api.service';
 import { MapaComponent } from './components/mapa/mapa.component';
+import { AdminComponent } from './components/admin/admin.component';
+import { MiHorarioComponent } from './components/mi-horario/mi-horario.component';
+import { ArchivosCitaComponent } from './components/archivos-cita/archivos-cita.component';
+import { MiPerfilComponent } from './components/mi-perfil/mi-perfil.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, MapaComponent, QRCodeComponent],
+  imports: [CommonModule, FormsModule, MapaComponent, QRCodeComponent,
+    AdminComponent, MiHorarioComponent, ArchivosCitaComponent, MiPerfilComponent],
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.css']
 })
@@ -18,7 +23,14 @@ export class AppComponent implements OnInit {
   rol = localStorage.getItem('rol') || '';
   idUsuario = localStorage.getItem('id_usuario') || '1';
   idDocenteSesion = localStorage.getItem('id_docente') || '';
-  activeTab = this.token ? (this.rol === 'DOCENTE' ? 'panel-docente' : 'crear-cita') : 'login';
+  activeTab = this.token ? this.pestanaInicial() : 'login';
+
+  private pestanaInicial(): string {
+    const rol = localStorage.getItem('rol');
+    if (rol === 'ADMIN') return 'admin';
+    if (rol === 'DOCENTE') return 'panel-docente';
+    return rol === 'ALUMNO' ? 'crear-cita' : 'perfil';
+  }
 
   docentes: any[] = [];
   citas: any[] = [];
@@ -63,6 +75,12 @@ export class AppComponent implements OnInit {
   ];
 
   loginForm = { correo: '', password: '' };
+  vistaAuth: 'login' | 'registro' = 'login';
+  cargando = false; // la API gratuita de Render puede tardar ~50 s en despertar
+
+  /** Inicios válidos de bloque de 90 min que no cruzan recesos (RN-03 / RN-04). */
+  horasCita: string[] = ['07:00', '08:30', '10:30', '12:00', '13:30', '15:00', '18:00', '19:30'];
+  fechaMinima = this.hoyIso();
   regForm = { boleta: '', nombre: '', primerApellido: '', segundoApellido: '', correo: '', pass: '' };
   nuevoCubiculo = '';
   nuevoDia = 1;
@@ -99,6 +117,9 @@ export class AppComponent implements OnInit {
     this.api.getDocentes().subscribe({
       next: (data) => {
         this.docentes = data;
+        // El estado de emergencia se lee del servidor para no perderlo al recargar
+        const yo = data.find(d => d.id_docente?.toString() === this.idDocenteSesion);
+        if (yo) this.docenteNoDisponible = yo.estado !== 'Disponible';
         if (data.length > 0 && !this.citaForm.idDocente) {
           this.citaForm.idDocente = data[0].id_docente.toString();
         }
@@ -226,7 +247,56 @@ export class AppComponent implements OnInit {
   }
 
   // --- MÉTODOS DE SOPORTE GENERAL ---
+  private hoyIso(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  seleccionarDocente(d: any): void {
+    this.docenteSeleccionado = d;
+    this.citaForm.idDocente = d.id_docente.toString();
+  }
+
+  get docenteDelFormulario(): any {
+    return this.docentes.find(d => d.id_docente?.toString() === this.citaForm.idDocente) || null;
+  }
+
+  onRegistro(): void {
+    const f = this.regForm;
+    if (!f.boleta || !f.nombre || !f.primerApellido || !f.correo || !f.pass) {
+      alert('Completa boleta, nombre, primer apellido, correo y contraseña.');
+      return;
+    }
+    if (!f.correo.trim().toLowerCase().endsWith('@alumno.ipn.mx')) {
+      alert('Los alumnos deben registrarse con su correo @alumno.ipn.mx');
+      return;
+    }
+    this.cargando = true;
+    this.api.registro({
+      boleta_empleado: f.boleta.trim(),
+      nombre: f.nombre.trim(),
+      primer_apellido: f.primerApellido.trim(),
+      segundo_apellido: f.segundoApellido.trim(),
+      correo_institucional: f.correo.trim(),
+      contrasena: f.pass,
+      rol: 'ALUMNO'
+    }).subscribe({
+      next: () => {
+        this.cargando = false;
+        alert('✅ Cuenta creada. Te enviamos un correo de bienvenida. Ya puedes iniciar sesión.');
+        this.loginForm.correo = f.correo.trim();
+        this.regForm = { boleta: '', nombre: '', primerApellido: '', segundoApellido: '', correo: '', pass: '' };
+        this.vistaAuth = 'login';
+      },
+      error: (err) => {
+        this.cargando = false;
+        alert(err.error?.detail || 'No se pudo completar el registro.');
+      }
+    });
+  }
+
   onLogin(): void {
+    this.cargando = true;
     this.api.login({ correo: this.loginForm.correo, contrasena: this.loginForm.password }).subscribe({
       next: (res) => {
         this.token = 'token-valido';
@@ -244,16 +314,26 @@ export class AppComponent implements OnInit {
           this.cargarDatosDocente();
           this.activeTab = 'panel-docente';
         } else {
-          this.activeTab = 'crear-cita';
+          this.activeTab = this.pestanaInicial();
         }
+        this.cargando = false;
         this.cargarDocentes();
       },
-      error: () => alert('Credenciales incorrectas.')
+      error: (err) => {
+        this.cargando = false;
+        alert(err.status === 0
+          ? 'No se pudo conectar con el servidor. Revisa que el backend esté encendido.'
+          : err.error?.detail || 'Credenciales incorrectas.');
+      }
     });
   }
 
   onCrearCita(): void {
     if (this.rol !== 'ALUMNO') return;
+    if (!this.citaForm.idDocente || !this.citaForm.fecha || !this.citaForm.hora || !this.citaForm.unidad || !this.citaForm.motivo) {
+      alert('Selecciona profesor, fecha y hora, y escribe la unidad de aprendizaje y el motivo.');
+      return;
+    }
     const payload = {
       id_alumno: Number(this.idUsuario),
       id_docente: Number(this.citaForm.idDocente),
@@ -273,6 +353,31 @@ export class AppComponent implements OnInit {
       },
       error: (err) => alert(err.error?.detail || 'Error al agendar cita.')
     });
+  }
+
+  // --- CANCELAR / REPROGRAMAR (PUT /asesorias/{id}) ---
+  cancelarCita(c: any): void {
+    if (!confirm(`¿Cancelar la asesoría con folio #${c.id_cita}?`)) return;
+    this.actualizarCita(c.id_cita, { estado: 'CANCELADA' });
+  }
+
+  reprogramarCita(c: any): void {
+    const fecha = prompt('Nueva fecha (AAAA-MM-DD):', c.fecha);
+    if (!fecha) return;
+    const hora = prompt(`Nueva hora de inicio (${this.horasCita.join(', ')}):`, c.hora.slice(0, 5));
+    if (!hora) return;
+    this.actualizarCita(c.id_cita, { fecha, hora: `${hora.slice(0, 5)}:00` });
+  }
+
+  private actualizarCita(id: number, cambios: any): void {
+    this.api.actualizar(`asesorias/${id}`, cambios).subscribe({
+      next: () => this.cargarCitas(),
+      error: (err) => alert(err.error?.detail || 'No se pudo actualizar la cita.')
+    });
+  }
+
+  private escapar(texto: any): string {
+    return String(texto ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
   }
 
   responderCita(idCita: number, aceptar: boolean): void {
@@ -328,7 +433,9 @@ export class AppComponent implements OnInit {
     return this.agendaSemanalDocente.filter(b => b.diaId === diaId);
   }
 
-  imprimirComprobante(cita: any): void {
+  imprimirComprobante(original: any): void {
+    // Se escapa el texto escrito por usuarios antes de insertarlo como HTML
+    const cita: any = Object.fromEntries(Object.entries(original).map(([k, v]) => [k, this.escapar(v)]));
     const ventana = window.open('', '_blank');
     if (!ventana) return;
     ventana.document.write(`
@@ -374,6 +481,10 @@ export class AppComponent implements OnInit {
     localStorage.clear();
     this.token = '';
     this.rol = '';
+    this.usuario = '';
+    this.idDocenteSesion = '';
+    this.citas = [];
+    this.docenteSeleccionado = null;
     this.activeTab = 'login';
   }
-}
+}

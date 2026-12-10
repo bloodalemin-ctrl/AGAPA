@@ -13,6 +13,41 @@ export class ApiService {
 
   constructor(private http: HttpClient) {}
 
+  // --- CRUD genérico (panel de administrador y vistas de gestión) ---
+  listar(ruta: string): Observable<any> {
+    return this.http.get(`${this.baseUrl}/${ruta}`);
+  }
+
+  crear(ruta: string, datos: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/${ruta}`, datos);
+  }
+
+  actualizar(ruta: string, datos: any): Observable<any> {
+    return this.http.put(`${this.baseUrl}/${ruta}`, datos);
+  }
+
+  eliminar(ruta: string): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/${ruta}`);
+  }
+
+  // --- Archivos ---
+  subirArchivo(archivo: File, idUsuario?: number, idCita?: number): Observable<any> {
+    const datos = new FormData();
+    datos.append('file', archivo);
+    const q = [idUsuario ? `idUsuario=${idUsuario}` : '', idCita ? `idCita=${idCita}` : ''].filter(Boolean).join('&');
+    return this.http.post(`${this.baseUrl}/archivos${q ? '?' + q : ''}`, datos);
+  }
+
+  reemplazarArchivo(id: number, archivo: File): Observable<any> {
+    const datos = new FormData();
+    datos.append('file', archivo);
+    return this.http.put(`${this.baseUrl}/archivos/${id}`, datos);
+  }
+
+  urlDescarga(id: number): string {
+    return `${this.baseUrl}/archivos/${id}/descargar`;
+  }
+
   login(credenciales: { correo: string; contrasena: string }): Observable<any> {
     return this.http.post(`${this.baseUrl}/auth/login`, credenciales);
   }
@@ -46,7 +81,7 @@ export class ApiService {
   }
 
   actualizarCubiculo(idDocente: number, cubiculo: string): Observable<any> {
-    return this.http.patch(`${this.baseUrl}/docentes/${idDocente}/actualizar-cubiculo?nuevo_cubiculo=${cubiculo}`, {});
+    return this.http.patch(`${this.baseUrl}/docentes/${idDocente}/actualizar-cubiculo?nuevo_cubiculo=${encodeURIComponent(cubiculo)}`, {});
   }
 
   getHorariosDocente(idDocente: number): Observable<any> {
@@ -86,4 +121,4 @@ firmarBitacoraDocente(idCita: number, payload: { asistio: boolean; notaDocente: 
   return this.http.patch(`${this.baseUrl}/asesorias/${idCita}/firmar-bitacora`, payload);
 }
 
-}
+}

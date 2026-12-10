@@ -1,0 +1,63 @@
+<div class="panel-gestion">
+  <h2>🛠️ Panel de administración</h2>
+  <div class="subtabs">
+    <button *ngFor="let s of secciones" type="button" [class.activa]="s === actual" (click)="abrir(s)">{{ s.titulo }}</button>
+  </div>
+
+  <div class="barra">
+    <input type="search" placeholder="Buscar…" [(ngModel)]="filtro" />
+    <button *ngIf="actual.id !== 'archivos'" type="button" class="btn" (click)="nuevo()">➕ Nuevo</button>
+    <label *ngIf="actual.id === 'archivos'" class="btn">⬆️ Subir archivo
+      <input type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.txt" (change)="subir($event)" />
+    </label>
+  </div>
+
+  <p *ngIf="mensaje" class="aviso ok">{{ mensaje }}</p>
+  <p *ngIf="error" class="aviso mal">{{ error }}</p>
+
+  <form *ngIf="form" class="formulario" (ngSubmit)="guardar()">
+    <h3>{{ editandoId === null ? 'Nuevo registro' : 'Editar #' + editandoId }} · {{ actual.titulo }}</h3>
+    <label *ngFor="let c of camposVisibles">
+      <span>{{ c.etiqueta }}</span>
+      <select *ngIf="c.tipo === 'select'" name="{{ c.clave }}" [attr.name]="c.clave" [(ngModel)]="form[c.clave]">
+        <option *ngFor="let o of opciones[c.clave]" [ngValue]="o.valor">{{ o.texto }}</option>
+      </select>
+      <input *ngIf="c.tipo === 'checkbox'" type="checkbox" name="{{ c.clave }}" [attr.name]="c.clave" [(ngModel)]="form[c.clave]" />
+      <input *ngIf="c.tipo !== 'select' && c.tipo !== 'checkbox'" [type]="c.tipo || 'text'" name="{{ c.clave }}" [attr.name]="c.clave"
+             autocomplete="off" [(ngModel)]="form[c.clave]" />
+    </label>
+    <div class="barra">
+      <button type="submit" class="btn">💾 Guardar</button>
+      <button type="button" class="btn gris" (click)="form = null">Cancelar</button>
+    </div>
+  </form>
+
+  <p *ngIf="cargando">Cargando…</p>
+  <div class="tabla-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th *ngFor="let c of actual.columnas">{{ c.etiqueta }}</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let f of filasVisibles">
+          <td>{{ f[actual.llave] }}</td>
+          <td *ngFor="let c of actual.columnas">{{ valor(f, c.clave) }}</td>
+          <td class="acciones">
+            <button *ngIf="actual.id !== 'archivos'" type="button" class="btn chico" (click)="editar(f)">Editar</button>
+            <ng-container *ngIf="actual.id === 'archivos'">
+              <a class="btn chico" [href]="api.urlDescarga(f.id_archivo)">Descargar</a>
+              <label class="btn chico">Reemplazar
+                <input type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.txt" (change)="subir($event, f.id_archivo)" />
+              </label>
+            </ng-container>
+            <button type="button" class="btn chico rojo" (click)="borrar(f)">Eliminar</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
