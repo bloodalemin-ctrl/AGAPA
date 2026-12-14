@@ -2,7 +2,7 @@
   <!-- Encabezado Institucional -->
   <header class="header-hero">
     <div class="hero-content">
-      <div class="logo-ipn-escom">
+      <div class="logo-ipn-escom">s
         <span class="badge-ipn">IPN</span>
         <span class="badge-escom">ESCOM</span>
       </div>
@@ -228,7 +228,7 @@
   <!-- 1. VISTA: PANEL DOCENTE (Con Emergencia y Carga de PDF)  -->
   <!-- ========================================================= -->
   <div *ngIf="activeTab === 'panel-docente' && rol === 'DOCENTE'" class="panel-docente-container">
-    
+
     <!-- Banner de Estado de Emergencia -->
     <div class="emergency-bar" [class.emergency-active]="docenteNoDisponible">
       <div class="emergency-info">
@@ -265,8 +265,8 @@
           <div *ngFor="let dia of diasSemana" class="dia-columna-card">
             <div class="dia-header">{{ dia.nombre }}</div>
             <div class="bloques-scroll">
-              <div *ngFor="let item of getBloquesPorDia(dia.id)" 
-                   class="bloque-item" 
+              <div *ngFor="let item of getBloquesPorDia(dia.id)"
+                   class="bloque-item"
                    [class.item-clase]="item.estado === 'EN_CLASE'"
                    [class.item-tutoria]="item.estado === 'DISPONIBLE_TUTORIA'">
                 <div class="time-tag">{{ item.bloque }} hrs</div>
@@ -290,10 +290,10 @@
     </div>
 
     <div class="citas-cards-grid">
-      <div *ngFor="let c of citas" class="cita-card-pro" 
+      <div *ngFor="let c of citas" class="cita-card-pro"
            [class.cita-en-curso]="c.estado === 'EN_CURSO'"
            [class.cita-concluida]="c.estado === 'CONCLUIDA'">
-        
+
         <div class="card-top-bar">
           <span class="folio-tag">Folio #{{ c.id_cita }}</span>
           <span class="badge-estado" [ngClass]="{
@@ -305,7 +305,7 @@
         </div>
 
         <h3 class="materia-title">{{ c.materia_tema }}</h3>
-        
+
         <div class="cita-details-list">
           <div class="detail-row">
             <span class="icon">👤</span>
@@ -317,7 +317,7 @@
             <span><b>Fecha:</b> {{ c.fecha }} ({{ c.hora }} hrs)</span>
           </div>
           <div class="detail-row">
-            <span class="icon">⏱️️</span>
+            <span class="icon">⏱</span>
             <span><b>Duración:</b> {{ c.duracion_minutos || 90 }} minutos</span>
           </div>
           <div class="detail-row">
@@ -330,12 +330,10 @@
         <!-- ZONA DE ASISTENCIA MEDIANTE CÓDIGO QR   -->
         <!-- ======================================== -->
         <div *ngIf="c.estado === 'ACEPTADA'" class="qr-action-card">
-          <!-- Botón para el DOCENTE: Desplegar QR -->
           <button *ngIf="rol === 'DOCENTE'" class="btn-qr-display" (click)="abrirModalQrDocente(c)">
             📱 Proyectar Código QR de Asistencia
           </button>
 
-          <!-- Botón para el ALUMNO: Escanear / Ingresar Token -->
           <button *ngIf="rol === 'ALUMNO'" class="btn-qr-scan" (click)="abrirModalEscanearAlumno(c)">
             📸 Escanear QR del Profesor (Confirmar Presencia)
           </button>
@@ -360,26 +358,34 @@
         <app-archivos-cita [idCita]="c.id_cita" [idUsuario]="+idUsuario"></app-archivos-cita>
 
         <!-- ======================================== -->
-        <!-- GESTIÓN DE BITÁCORAS                     -->
+        <!-- GESTIÓN DE BITÁCORAS Y CONSTANCIA PDF   -->
         <!-- ======================================== -->
         <div class="card-footer-actions">
           <!-- 1. El ALUMNO redacta la bitácora inicial -->
-          <button *ngIf="rol === 'ALUMNO' && (c.estado === 'EN_CURSO' || c.estado === 'ACEPTADA')" 
-                  class="btn-bitacora-alumno" 
+          <button *ngIf="rol === 'ALUMNO' && (c.estado === 'EN_CURSO' || c.estado === 'ACEPTADA')"
+                  class="btn-bitacora-alumno"
                   (click)="abrirModalBitacoraAlumno(c)">
             ✍️ Llenar Bitácora de la Asesoría
           </button>
 
           <!-- 2. El DOCENTE revisa y firma digitalmente -->
-          <button *ngIf="rol === 'DOCENTE' && c.estado === 'EN_CURSO'" 
-                  class="btn-firma-docente" 
+          <button *ngIf="rol === 'DOCENTE' && c.estado === 'EN_CURSO'"
+                  class="btn-firma-docente"
                   (click)="abrirModalFirmaDocente(c)">
             🖋️ Revisar y Firmar Bitácora
           </button>
 
-          <!-- 3. Imprimir constancia concluida -->
-          <button *ngIf="c.estado === 'CONCLUIDA' || c.bitacora_acuerdos" 
-                  class="btn-print" 
+          <!-- 3. Descargar PDF e imprimir constancia concluida -->
+          <button *ngIf="c.estado === 'CONCLUIDA' || c.bitacora_acuerdos"
+                  type="button"
+                  class="btn-print"
+                  (click)="descargarConstanciaPdf(c)">
+            📥 Descargar Constancia PDF
+          </button>
+
+          <button *ngIf="c.estado === 'CONCLUIDA' || c.bitacora_acuerdos"
+                  type="button"
+                  class="btn-print"
                   (click)="imprimirComprobante(c)">
             🖨️ Imprimir Constancia Firmada
           </button>
@@ -504,4 +510,4 @@
     </div>
   </div>
 
-</div>
+</div>

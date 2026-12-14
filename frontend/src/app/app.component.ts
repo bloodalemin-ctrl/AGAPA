@@ -1,7 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { QRCodeComponent } from 'angularx-qrcode'; // <-- Módulo QR
+import { QRCodeComponent } from 'angularx-qrcode';
+import { jsPDF } from 'jspdf';
 import { ApiService } from './services/api.service';
 import { MapaComponent } from './components/mapa/mapa.component';
 import { AdminComponent } from './components/admin/admin.component';
@@ -12,8 +13,16 @@ import { MiPerfilComponent } from './components/mi-perfil/mi-perfil.component';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, MapaComponent, QRCodeComponent,
-    AdminComponent, MiHorarioComponent, ArchivosCitaComponent, MiPerfilComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MapaComponent,
+    QRCodeComponent,
+    AdminComponent,
+    MiHorarioComponent,
+    ArchivosCitaComponent,
+    MiPerfilComponent
+  ],
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.css']
 })
@@ -61,7 +70,7 @@ export class AppComponent implements OnInit {
     motivo: '',
     fecha: '',
     hora: '13:30',
-    duracionMinutos: 90, // RN-03: bloques fijos de 90 min
+    duracionMinutos: 90,
     modalidad: 'PRESENCIAL',
     enlaceSugerido: ''
   };
@@ -76,9 +85,8 @@ export class AppComponent implements OnInit {
 
   loginForm = { correo: '', password: '' };
   vistaAuth: 'login' | 'registro' = 'login';
-  cargando = false; // la API gratuita de Render puede tardar ~50 s en despertar
+  cargando = false;
 
-  /** Inicios válidos de bloque de 90 min que no cruzan recesos (RN-03 / RN-04). */
   horasCita: string[] = ['07:00', '08:30', '10:30', '12:00', '13:30', '15:00', '18:00', '19:30'];
   fechaMinima = this.hoyIso();
   regForm = { boleta: '', nombre: '', primerApellido: '', segundoApellido: '', correo: '', pass: '' };
@@ -117,7 +125,6 @@ export class AppComponent implements OnInit {
     this.api.getDocentes().subscribe({
       next: (data) => {
         this.docentes = data;
-        // El estado de emergencia se lee del servidor para no perderlo al recargar
         const yo = data.find(d => d.id_docente?.toString() === this.idDocenteSesion);
         if (yo) this.docenteNoDisponible = yo.estado !== 'Disponible';
         if (data.length > 0 && !this.citaForm.idDocente) {
@@ -142,7 +149,6 @@ export class AppComponent implements OnInit {
     });
   }
 
-  // --- EMERGENCIA / NO DISPONIBLE ---
   toggleEmergencia(): void {
     this.docenteNoDisponible = !this.docenteNoDisponible;
     this.api.toggleEmergenciaDocente(Number(this.idDocenteSesion), this.docenteNoDisponible).subscribe({
@@ -151,10 +157,8 @@ export class AppComponent implements OnInit {
     });
   }
 
-  // --- GENERACIÓN Y ESCANEO DE QR ---
   abrirModalQrDocente(c: any): void {
     this.citaParaQr = c;
-    // Token criptográfico rápido con folio y fecha
     this.qrPayloadString = `AGPAA-CITA-${c.id_cita}-DOC-${this.idDocenteSesion}-${c.fecha}`;
   }
 
@@ -186,7 +190,6 @@ export class AppComponent implements OnInit {
     });
   }
 
-  // --- AUTOLLENADO RÁPIDO DE BITÁCORAS (ALUMNO) ---
   abrirModalBitacoraAlumno(c: any): void {
     this.citaParaBitacoraAlumno = c;
     this.bitacoraAlumnoForm = {
@@ -196,7 +199,7 @@ export class AppComponent implements OnInit {
   }
 
   aplicarPlantillaRapida(tipo: string): void {
-    switch(tipo) {
+    switch (tipo) {
       case 'EXITOSA':
         this.bitacoraAlumnoForm.acuerdos = 'Se revisaron satisfactoriamente los ejercicios propuestos y se resolvieron todas las dudas conceptuales.';
         this.bitacoraAlumnoForm.observaciones = 'Asesoría completada al 100% en el tiempo asignado.';
@@ -230,7 +233,6 @@ export class AppComponent implements OnInit {
     });
   }
 
-  // --- FIRMA DIGITAL DOCENTE ---
   abrirModalFirmaDocente(c: any): void {
     this.citaParaFirmaDocente = c;
     this.firmaDocenteForm = { asistio: true, notaDocente: 'Doy fe del cumplimiento de la asesoría académica.' };
@@ -246,7 +248,6 @@ export class AppComponent implements OnInit {
     });
   }
 
-  // --- MÉTODOS DE SOPORTE GENERAL ---
   private hoyIso(): string {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -355,7 +356,6 @@ export class AppComponent implements OnInit {
     });
   }
 
-  // --- CANCELAR / REPROGRAMAR (PUT /asesorias/{id}) ---
   cancelarCita(c: any): void {
     if (!confirm(`¿Cancelar la asesoría con folio #${c.id_cita}?`)) return;
     this.actualizarCita(c.id_cita, { estado: 'CANCELADA' });
@@ -433,8 +433,112 @@ export class AppComponent implements OnInit {
     return this.agendaSemanalDocente.filter(b => b.diaId === diaId);
   }
 
+  descargarConstanciaPdf(cita: any): void {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+
+    const margenIzq = 20;
+    let y = 20;
+
+    doc.setFillColor(108, 29, 69);
+    doc.rect(0, 0, 210, 32, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('INSTITUTO POLITÉCNICO NACIONAL', margenIzq, 13);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text('ESCUELA SUPERIOR DE CÓMPUTO — AGPAA', margenIzq, 21);
+    doc.text('Constancia Oficial de Asesoría y Bitácora', margenIzq, 27);
+
+    y = 44;
+    doc.setTextColor(30, 41, 59);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    const estadoTexto = cita.estado || 'CONCLUIDA';
+    doc.text(`Folio: #${cita.id_cita ?? ''}    |    Estado: ${estadoTexto}`, margenIzq, y);
+
+    y += 6;
+    doc.setDrawColor(180, 180, 180);
+    doc.line(margenIzq, y, 190, y);
+
+    y += 10;
+    doc.setFontSize(11);
+
+    const lugarTexto = `${cita.modalidad || 'Presencial'} — ${cita.cubiculo || 'Cubículo'}`;
+    const fechaHoraTexto = `${cita.fecha || ''} (${cita.hora || ''} hrs)`;
+    const duracionTexto = `${cita.duracion_minutos || 90} minutos`;
+
+    const agregarCampo = (etiqueta: string, valor: any) => {
+      doc.setFont('helvetica', 'bold');
+      doc.text(`${etiqueta}:`, margenIzq, y);
+      doc.setFont('helvetica', 'normal');
+      const textoLineas = doc.splitTextToSize(String(valor ?? 'N/A'), 125);
+      doc.text(textoLineas, margenIzq + 45, y);
+      y += Math.max(textoLineas.length * 6, 8);
+    };
+
+    agregarCampo('Materia / Tema', cita.materia_tema);
+    agregarCampo('Profesor', cita.docente_nombre);
+    agregarCampo('Alumno', cita.alumno_nombre);
+    agregarCampo('Fecha y hora', fechaHoraTexto);
+    agregarCampo('Duración', duracionTexto);
+    agregarCampo('Modalidad / Lugar', lugarTexto);
+
+    y += 4;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Acuerdos y Temas Abordados:', margenIzq, y);
+    y += 6;
+    doc.setFont('helvetica', 'normal');
+    const acuerdosLineas = doc.splitTextToSize(
+      cita.bitacora_acuerdos || 'Cumplimiento satisfactorio.',
+      170
+    );
+    doc.text(acuerdosLineas, margenIzq, y);
+    y += acuerdosLineas.length * 6 + 6;
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Observaciones y Validación Docente:', margenIzq, y);
+    y += 6;
+    doc.setFont('helvetica', 'normal');
+    const obsLineas = doc.splitTextToSize(
+      cita.bitacora_observaciones || 'Firmado digitalmente conforme al reglamento.',
+      170
+    );
+    doc.text(obsLineas, margenIzq, y);
+    y += obsLineas.length * 6 + 18;
+
+    if (y > 245) {
+      doc.addPage();
+      y = 35;
+    }
+
+    doc.setDrawColor(50, 50, 50);
+    doc.line(25, y, 95, y);
+    doc.line(115, y, 185, y);
+
+    y += 5;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.text('Sello / Firma Docente', 60, y, { align: 'center' });
+    doc.text('Firma del Estudiante', 150, y, { align: 'center' });
+
+    y += 12;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Documento PDF generado por AGPAA · ${new Date().toLocaleString('es-MX')}`, margenIzq, y);
+
+    const folioArchivo = cita.id_cita ?? 'constancia';
+    doc.save(`constancia-asesoria-folio-${folioArchivo}.pdf`);
+  }
+
   imprimirComprobante(original: any): void {
-    // Se escapa el texto escrito por usuarios antes de insertarlo como HTML
     const cita: any = Object.fromEntries(Object.entries(original).map(([k, v]) => [k, this.escapar(v)]));
     const ventana = window.open('', '_blank');
     if (!ventana) return;
@@ -487,4 +591,4 @@ export class AppComponent implements OnInit {
     this.docenteSeleccionado = null;
     this.activeTab = 'login';
   }
-}
+}
