@@ -1,10 +1,12 @@
 # AGPAA · Gestión de Asesorías Alumno–Docente (ESCOM-IPN)
 
-Entrega Final del proyecto. Aplicación web desacoplada con **FrontEnd en Angular 21** y **API REST en Spring Boot 4.1.1 / Java 17**, base de datos **PostgreSQL en Supabase**, gestión de archivos adjuntos, notificaciones automáticas por correo, generación y descarga de constancias oficiales en **PDF**, check-in de asistencia por **código QR**, documentación **Swagger (springdoc 3.x)** y despliegue en **Render**.
+Entrega Final del proyecto. desarrollada con *FrontEnd en Angular 21** y **API REST en Spring Boot 4.1.1 / Java 17**, base de datos **PostgreSQL en Supabase**, gestión de archivos adjuntos, notificaciones automáticas por correo, generación y descarga de constancias oficiales en **PDF**, documentación **Swagger  y despliegue en **Render**.
 
 * **FrontEnd (Angular 21):** `https://agapa.onrender.com`
 * **BackEnd (Spring Boot):** `https://agpaa-api.onrender.com`
 * **Repositorio:** `https://github.com/bloodalemin-ctrl/AGAPA.git`
+* * **Documentacion Swagger:** `https://agpaa-api.onrender.com/swagger-ui/index.html`
+* 
 
 ---
 
